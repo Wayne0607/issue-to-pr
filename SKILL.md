@@ -1,12 +1,12 @@
 ---
 name: issue-to-pr
-description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求“根据 issue 做 PR”“处理 issue 编号列表”“issue 驱动开发”“分析父子 issue/关联 issue/近期 PR 后产出 PR”时触发。执行输入归一化、关系分析、意图审计、用户对齐、实现验证与 PR 组装。多 issue 默认逐个独立处理，一个 PR 默认只关闭一个 issue，PR 正文最后一行必须是 Closes #<issue_number>。
+description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求“根据 issue 做 PR”“处理 issue 编号列表”“issue 驱动开发”“分析父子 issue/关联 issue/近期 PR 后产出 PR”时触发。执行输入归一化、关系分析、意图审计、用户对齐、实现验证、提交、推送与创建 PR。多 issue 默认逐个独立处理，一个 PR 默认只关闭一个 issue，PR 正文最后一行必须是 Closes #<issue_number>。
 ---
 
 # Issue-to-PR Workflow
 
-将 issue 需求转化为可审查、可合并、可回归验证的 PR 交付闭环。
-先理解真实意图，再实现与验证，最后生成规范 PR 文案并正确关闭对应 issue。
+将 issue 需求转化为可审查、可合并、可回归验证、且已经实际创建完成的 PR 交付闭环。
+先理解真实意图，再实现与验证，最后提交代码、创建 PR，并向用户做交付简报。
 
 ## Core Rules (Non-negotiable)
 
@@ -15,6 +15,8 @@ description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求�
 3. 单 PR 单关闭：默认一个 issue 对应一个 PR；除非用户明确授权合并处理。
 4. 证据化 PR：PR 中必须包含测试命令与结果摘要，不可仅写“已测试”。
 5. 尾行关闭：PR 正文最后一行必须是 `Closes #<当前issue编号>`，且仅保留这一条关闭语句。
+6. 默认完成态：除非用户明确要求“只分析 / 只实现不提 PR / 先别提交”，否则任务完成态必须是 PR 已成功创建，而不是停留在 PR 文案、待确认提交或待执行 `gh pr create`。
+7. 阻塞才暂停：只有在遇到真实阻塞（如鉴权失败、远端权限不足、必需信息缺失且无法合理推断）时，才允许停在创建 PR 之前；此时必须明确说明卡点与下一步。
 
 ## Default Scope and Strategy
 
@@ -87,20 +89,45 @@ git log --oneline -20
    - `pnpm exec tsc --noEmit`
 3. 若某项无法执行，明确说明原因与影响范围。
 
-### Step 6. Assemble PR
+### Step 6. Commit and Push
 
-使用 [pr-body-template.md](references/pr-body-template.md) 组装 PR 内容，必须包含：
+1. 确认当前分支策略符合仓库约定；若无约定，创建与 issue 对应的独立工作分支。
+2. 将本轮改动按可审查粒度提交，commit message 尽量遵循仓库约定。
+3. 将分支推送到远端，确保后续 `gh pr create` 有可用 head branch。
+4. 若工作区中存在与当前任务无关的改动，不要混入提交；必要时明确说明如何隔离。
+
+### Step 7. Create PR
+
+使用 [pr-body-template.md](references/pr-body-template.md) 组装 PR 内容并直接创建 PR，必须包含：
 
 1. 变更摘要（聚焦问题与结果，不堆实现细节）。
 2. 测试证据（命令 + 结果摘要）。
 3. 风险与回滚思路（如有）。
 4. 关联关系说明（Related to #N）。
+5. 使用非 draft PR 作为默认选项；只有仓库流程明确要求或用户明确要求时才创建 draft PR。
+6. 通过 `gh pr create`（或仓库等效方式）实际创建 PR，不要只输出标题/正文草稿后结束。
 
-### Step 7. Enforce Closing Line
+建议命令（按需）：
+
+```bash
+git checkout -b <branch-name>
+git add <files>
+git commit -m "<type(scope): summary>"
+git push -u origin <branch-name>
+gh pr create --base <base-branch> --head <branch-name> --title "<pr-title>" --body-file <body-file>
+```
+
+### Step 8. Enforce Closing Line
 
 1. PR 正文最后一行必须是：`Closes #<当前issue编号>`。
 2. 关闭语句仅保留一个，且仅对应当前 issue。
 3. 若当前 issue 不应关闭，停止并向用户确认，不要提交错误关闭语句。
+
+### Step 9. Report Back
+
+1. 向用户返回交付简报，而不是再次询问是否要开 PR。
+2. 简报至少包含：PR 编号与链接、分支名、测试结果摘要、关键假设/取舍、剩余风险（如有）。
+3. 如果用户不满意，再基于当前分支或同一 PR 继续迭代；不要把“是否创建 PR”作为默认待办留给用户补做。
 
 ## Output Checklist
 
@@ -108,6 +135,8 @@ git log --oneline -20
 - [ ] 已完成意图审计并处理过时引导。
 - [ ] 已与用户对齐高影响决策。
 - [ ] 已给出测试证据摘要。
+- [ ] 已完成提交并推送当前分支。
+- [ ] 已实际创建 PR，而非仅输出 PR 草稿。
 - [ ] PR 正文最后一行为唯一 `Closes #<当前issue编号>`。
 
 ## References

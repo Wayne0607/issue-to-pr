@@ -1,4 +1,4 @@
 interface:
   display_name: "Issue to PR Workflow"
-  short_description: "Issue 驱动 PR：分析关系、对齐意图并产出可合并提交"
-  default_prompt: "Use $issue-to-pr to process these issues into review-ready PR drafts with validated scope."
+  short_description: "Issue 驱动 PR：分析、实现、提交并实际创建可合并 PR"
+  default_prompt: "Use $issue-to-pr to process these issues end-to-end into review-ready PRs, including validation, commit, push, and PR creation."
