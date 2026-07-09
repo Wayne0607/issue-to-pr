@@ -23,9 +23,11 @@
 
 ## Validation
 
-- `pnpm lint`: <pass/fail + 关键摘要>
-- `pnpm test`: <pass/fail + 关键摘要>
-- `pnpm exec tsc --noEmit`: <pass/fail + 关键摘要>
+<!-- 使用仓库约定的验证命令（从 CLAUDE.md / package.json / Makefile / CI 配置探测），不要照抄示例 -->
+
+- `<lint 命令>`: <pass/fail + 关键摘要>
+- `<测试命令>`: <pass/fail + 关键摘要>
+- `<构建/类型检查命令>`: <pass/fail + 关键摘要>
 
 如果有无法执行的检查，明确写出原因和影响。
 
@@ -40,3 +42,5 @@
 - Related to #<OTHER_ISSUE_NUMBER>
 
 Closes #<ISSUE_NUMBER>
+
+<!-- Closes 必须是正文末尾的最后一条有效语句；其后只允许工具自动附加的署名行 -->

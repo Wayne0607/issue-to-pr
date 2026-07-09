@@ -1,6 +1,6 @@
 ---
 name: issue-to-pr
-description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求“根据 issue 做 PR”“处理 issue 编号列表”“issue 驱动开发”“分析父子 issue/关联 issue/近期 PR 后产出 PR”时触发。执行输入归一化、关系分析、意图审计、用户对齐、实现验证、提交、推送与创建 PR。多 issue 默认逐个独立处理，一个 PR 默认只关闭一个 issue，PR 正文最后一行必须是 Closes #<issue_number>。
+description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求“根据 issue 做 PR”“处理 issue 编号列表”“issue 驱动开发”“分析父子 issue/关联 issue/近期 PR 后产出 PR”时触发。执行输入归一化、关系分析、意图审计、用户对齐、实现验证、提交、推送与创建 PR。多 issue 默认逐个独立处理，一个 PR 默认只关闭一个 issue，PR 正文末尾必须包含唯一一条 Closes #<issue_number>。
 ---
 
 # Issue-to-PR Workflow
@@ -14,7 +14,7 @@ description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求�
 2. 关系优先：先分析父子 issue、关联 issue、近期 PR，再决定实现策略，避免重复或冲突改动。
 3. 单 PR 单关闭：默认一个 issue 对应一个 PR；除非用户明确授权合并处理。
 4. 证据化 PR：PR 中必须包含测试命令与结果摘要，不可仅写“已测试”。
-5. 尾行关闭：PR 正文最后一行必须是 `Closes #<当前issue编号>`，且仅保留这一条关闭语句。
+5. 末尾关闭：PR 正文末尾必须包含 `Closes #<当前issue编号>`，且全文仅保留这一条关闭语句；其后只允许出现工具自动附加的署名行。
 6. 默认完成态：除非用户明确要求“只分析 / 只实现不提 PR / 先别提交”，否则任务完成态必须是 PR 已成功创建，而不是停留在 PR 文案、待确认提交或待执行 `gh pr create`。
 7. 阻塞才暂停：只有在遇到真实阻塞（如鉴权失败、远端权限不足、必需信息缺失且无法合理推断）时，才允许停在创建 PR 之前；此时必须明确说明卡点与下一步。
 
@@ -83,7 +83,7 @@ git log --oneline -20
 ### Step 5. Implement and Verify
 
 1. 按已对齐范围完成实现，保持改动最小必要。
-2. 执行并记录关键验证命令结果摘要：
+2. 探测仓库约定的验证命令并执行，记录结果摘要。探测顺序：CLAUDE.md / CONTRIBUTING → package.json scripts / Makefile / Cargo.toml / pyproject.toml → CI 配置（`.github/workflows/`、`.gitlab-ci.yml`）。例如 JS 仓库常见为：
    - `pnpm lint`
    - `pnpm test`
    - `pnpm exec tsc --noEmit`
@@ -91,7 +91,7 @@ git log --oneline -20
 
 ### Step 6. Commit and Push
 
-1. 确认当前分支策略符合仓库约定；若无约定，创建与 issue 对应的独立工作分支。
+1. 确认当前分支策略符合仓库约定；若无约定，为每个 issue 从**最新默认分支**切出独立工作分支，命名格式 `<type>/<issue编号>-<slug>`（如 `fix/42-token-refresh-race`）。禁止在上一个 issue 的工作分支上直接开新分支，否则新 PR 会带入上一个 PR 的 commit。
 2. 将本轮改动按可审查粒度提交，commit message 尽量遵循仓库约定。
 3. 将分支推送到远端，确保后续 `gh pr create` 有可用 head branch。
 4. 若工作区中存在与当前任务无关的改动，不要混入提交；必要时明确说明如何隔离。
@@ -110,7 +110,8 @@ git log --oneline -20
 建议命令（按需）：
 
 ```bash
-git checkout -b <branch-name>
+git fetch origin
+git checkout -b <type>/<issue编号>-<slug> origin/<默认分支>
 git add <files>
 git commit -m "<type(scope): summary>"
 git push -u origin <branch-name>
@@ -119,15 +120,16 @@ gh pr create --base <base-branch> --head <branch-name> --title "<pr-title>" --bo
 
 ### Step 8. Enforce Closing Line
 
-1. PR 正文最后一行必须是：`Closes #<当前issue编号>`。
+1. PR 正文末尾必须包含：`Closes #<当前issue编号>`；其后只允许出现工具自动附加的署名行。
 2. 关闭语句仅保留一个，且仅对应当前 issue。
 3. 若当前 issue 不应关闭，停止并向用户确认，不要提交错误关闭语句。
 
-### Step 9. Report Back
+### Step 9. Report Back and Continue Queue
 
 1. 向用户返回交付简报，而不是再次询问是否要开 PR。
 2. 简报至少包含：PR 编号与链接、分支名、测试结果摘要、关键假设/取舍、剩余风险（如有）。
 3. 如果用户不满意，再基于当前分支或同一 PR 继续迭代；不要把“是否创建 PR”作为默认待办留给用户补做。
+4. 若 Step 1 的处理队列仍有未处理 issue，简报后立即回到 Step 2 处理下一个（必须重新从最新默认分支切分支），直到队列清空或用户叫停。不要在处理完首个 issue 后停下来等待指示。
 
 ## Output Checklist
 
@@ -135,9 +137,11 @@ gh pr create --base <base-branch> --head <branch-name> --title "<pr-title>" --bo
 - [ ] 已完成意图审计并处理过时引导。
 - [ ] 已与用户对齐高影响决策。
 - [ ] 已给出测试证据摘要。
+- [ ] 工作分支从最新默认分支切出，未混入其他 issue 的 commit。
 - [ ] 已完成提交并推送当前分支。
 - [ ] 已实际创建 PR，而非仅输出 PR 草稿。
-- [ ] PR 正文最后一行为唯一 `Closes #<当前issue编号>`。
+- [ ] PR 正文末尾为唯一 `Closes #<当前issue编号>`（工具署名行除外）。
+- [ ] 处理队列已清空，或已明确记录剩余 issue 与原因。
 
 ## References
 
