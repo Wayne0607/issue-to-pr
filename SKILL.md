@@ -8,6 +8,9 @@ description: 用于 issue 驱动开发中的 PR 处理闭环：当用户要求�
 将 issue 需求转化为可审查、可合并、可回归验证、且已经实际创建完成的 PR 交付闭环。
 先理解真实意图，再实现与验证，最后提交代码、创建 PR，并向用户做交付简报。
 
+> 正文命令以 GitHub (`gh`) 为例；GitLab 环境的等效命令（issue 查询、关系分析、`glab mr create`
+> 等）见 [references/glab.md](references/glab.md)。
+
 ## Core Rules (Non-negotiable)
 
 1. 过时引导识别：issue 中出现具体实现建议时，默认视为可疑线索，必须基于当前代码和近期 PR 重新验证。
